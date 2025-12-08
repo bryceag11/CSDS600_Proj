@@ -15,6 +15,40 @@ from pathlib import Path
 DATA_DIR = Path(__file__).parent.parent / "data"
 
 
+def convert_ts_to_tsv(ts_file: Path, tsv_file: Path) -> None:
+    """Convert .ts (sktime) format to .tsv format expected by data loader."""
+    with open(ts_file, "r") as f:
+        lines = f.readlines()
+
+    # Find the @data line and read data after it
+    data_start = None
+    for i, line in enumerate(lines):
+        if line.strip().lower() == "@data":
+            data_start = i + 1
+            break
+
+    if data_start is None:
+        raise ValueError(f"No @data section found in {ts_file}")
+
+    rows = []
+    for line in lines[data_start:]:
+        line = line.strip()
+        if not line:
+            continue
+
+        # Format: value1,value2,...,valueN:label
+        if ":" in line:
+            values_str, label = line.rsplit(":", 1)
+            values = [float(v) for v in values_str.split(",")]
+            # TSV format: label \t value1 \t value2 \t ...
+            row = [float(label)] + values
+            rows.append(row)
+
+    # Save as TSV
+    df = pd.DataFrame(rows)
+    df.to_csv(tsv_file, sep="\t", index=False, header=False)
+
+
 def download_ucr_dataset(dataset_name: str = "ECG200") -> Path:
     """
     Download a dataset from the UCR Time Series Archive.
@@ -41,10 +75,18 @@ def download_ucr_dataset(dataset_name: str = "ECG200") -> Path:
 
         with zipfile.ZipFile(BytesIO(response.content)) as zf:
             for member in zf.namelist():
-                if member.endswith(".tsv") or member.endswith(".ts"):
+                if member.endswith(".ts"):
                     filename = os.path.basename(member)
-                    with open(dataset_dir / filename, "wb") as f:
+                    ts_path = dataset_dir / filename
+                    with open(ts_path, "wb") as f:
                         f.write(zf.read(member))
+
+        # Convert .ts files to .tsv format
+        for ts_file in dataset_dir.glob("*.ts"):
+            tsv_file = ts_file.with_suffix(".tsv")
+            print(f"Converting {ts_file.name} to TSV format")
+            convert_ts_to_tsv(ts_file, tsv_file)
+            ts_file.unlink()  # Remove original .ts file
 
         print(f"Successfully downloaded {dataset_name}")
         return dataset_dir
