@@ -120,9 +120,14 @@ def load_ucr_dataset(
     test_labels = np.array([label_map[l] for l in test_labels])
 
     if normalize:
-        scaler = StandardScaler()
-        train_data = scaler.fit_transform(train_data.T).T
-        test_data = scaler.transform(test_data.T).T
+        # Normalize each sample independently (per-row normalization)
+        train_mean = train_data.mean(axis=1, keepdims=True)
+        train_std = train_data.std(axis=1, keepdims=True) + 1e-8
+        train_data = (train_data - train_mean) / train_std
+
+        test_mean = test_data.mean(axis=1, keepdims=True)
+        test_std = test_data.std(axis=1, keepdims=True) + 1e-8
+        test_data = (test_data - test_mean) / test_std
 
     train_data = train_data[:, :, np.newaxis]
     test_data = test_data[:, :, np.newaxis]
@@ -235,7 +240,7 @@ def load_anomaly_dataset(
 def create_classification_loaders(
     dataset_name: str = "ECG200",
     batch_size: int = 32,
-    num_workers: int = 0
+    num_workers: int = 4
 ) -> Tuple[DataLoader, DataLoader, Dict[str, Any]]:
     """Create train and test data loaders for classification."""
     data = load_ucr_dataset(dataset_name)
@@ -268,7 +273,7 @@ def create_forecasting_loaders(
     seq_length: int = 96,
     pred_length: int = 24,
     batch_size: int = 32,
-    num_workers: int = 0
+    num_workers: int = 4
 ) -> Tuple[DataLoader, DataLoader, DataLoader, Dict[str, Any]]:
     """Create train, val, and test data loaders for forecasting."""
     data = load_ett_dataset(filename)
@@ -308,7 +313,7 @@ def create_forecasting_loaders(
 def create_anomaly_loaders(
     window_size: int = 64,
     batch_size: int = 32,
-    num_workers: int = 0
+    num_workers: int = 4
 ) -> Tuple[DataLoader, DataLoader, DataLoader, Dict[str, Any]]:
     """Create data loaders for anomaly detection."""
     data = load_anomaly_dataset()
@@ -372,9 +377,14 @@ def load_medical_dataset(normalize: bool = True) -> Dict[str, Any]:
     test_data = test_df.iloc[:, 1:].values
 
     if normalize:
-        scaler = StandardScaler()
-        train_data = scaler.fit_transform(train_data.T).T
-        test_data = scaler.transform(test_data.T).T
+        # Normalize each sample independently (per-row normalization)
+        train_mean = train_data.mean(axis=1, keepdims=True)
+        train_std = train_data.std(axis=1, keepdims=True) + 1e-8
+        train_data = (train_data - train_mean) / train_std
+
+        test_mean = test_data.mean(axis=1, keepdims=True)
+        test_std = test_data.std(axis=1, keepdims=True) + 1e-8
+        test_data = (test_data - test_mean) / test_std
 
     train_data = train_data[:, :, np.newaxis]
     test_data = test_data[:, :, np.newaxis]
@@ -394,7 +404,7 @@ def load_medical_dataset(normalize: bool = True) -> Dict[str, Any]:
 
 def create_medical_loaders(
     batch_size: int = 32,
-    num_workers: int = 0
+    num_workers: int = 4
 ) -> Tuple[DataLoader, DataLoader, Dict[str, Any]]:
     """Create train and test data loaders for medical ECG classification."""
     data = load_medical_dataset()
